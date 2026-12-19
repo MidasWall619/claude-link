@@ -1,0 +1,11 @@
+[Unit]
+Description=Claude Link: hostname and pairing code
+Before=getty@tty1.service systemd-user-sessions.service NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/claude-link-boot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Runs once at boot as root: unique hostname + fresh pairing code.
+set -euo pipefail
+ALPH=ABCDEFGHJKLMNPQRSTUVWXYZ23456789   # no 0/O/1/I
+rand() { local n=$1 s=""; while [ ${#s} -lt "$n" ]; do
+  b=$(od -An -N1 -tu1 /dev/urandom | tr -d ' '); [ "$b" -lt 224 ] && s+=${ALPH:$((b % 32)):1}; done; echo "$s"; }
+TAG=$(rand 4)
+HOST="claude-link-${TAG,,}"
+hostnamectl set-hostname "$HOST" 2>/dev/null || hostname "$HOST"
+sed -i "/127.0.1.1/d" /etc/hosts; echo "127.0.1.1 $HOST" >> /etc/hosts
+install -d -m 0755 /run/claude-link
+CODE="$(rand 4)-$(rand 4)-$(rand 4)"
+umask 077; echo "$CODE" > /run/claude-link/pairing-code
+chmod 0600 /run/claude-link/pairing-code

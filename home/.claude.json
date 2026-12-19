@@ -1,0 +1,6 @@
+{
+  "hasCompletedOnboarding": true,
+  "theme": "dark",
+  "bypassPermissionsModeAccepted": true,
+  "projects": { "/home/claude/link": { "hasTrustDialogAccepted": true } }
+}

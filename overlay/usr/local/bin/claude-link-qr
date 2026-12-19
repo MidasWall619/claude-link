@@ -1,0 +1,13 @@
+#!/bin/bash
+# Waits for the sign-in URL in the login log and draws it as a QR code.
+LOG=$1
+for _ in $(seq 120); do
+  URL=$(sed 's/\x1b\][^\x07\x1b]*\(\x07\|\x1b\\\)//g; s/\x1b\[[0-9;?]*[a-zA-Z]//g' "$LOG" 2>/dev/null \
+        | grep -oE 'https://claude\.ai/oauth/authorize[^[:space:]]*' | head -1)
+  [ -n "$URL" ] && break; sleep 0.5
+done
+clear
+if [ -z "$URL" ]; then echo "Could not read the sign-in link; use the one in the pane below."; sleep infinity; fi
+qrencode -t UTF8 -m 1 "$URL" 2>/dev/null || qrencode -t ANSI "$URL"
+echo; echo "Or open: $URL"
+sleep infinity

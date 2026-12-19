@@ -1,0 +1,104 @@
+#!/bin/bash
+# Claude Link launcher: network -> sign in -> Remote Control.
+set -u
+WORK=/home/claude/link
+B=$'\e[1m'; C=$'\e[36m'; Y=$'\e[33m'; G=$'\e[32m'; R=$'\e[31m'; N=$'\e[0m'
+
+banner() {
+  clear
+  echo "${C}${B}==============================================${N}"
+  echo "${C}${B}   Claude Link  ·  $(hostname)${N}"
+  echo "${C}${B}==============================================${N}"
+  echo
+}
+
+pause() { read -rp "Press Enter to continue..." _; }
+
+# ---- 1. Network -----------------------------------------------------------
+need_net() {
+  while true; do
+    banner
+    echo "Checking internet connection..."
+    if nm-online -q -t 15 && curl -fsS -m 10 -o /dev/null https://claude.ai; then
+      echo "${G}Online.${N}"; sleep 1; return
+    fi
+    if nm-online -q -t 1; then
+      echo "${Y}The network is up, but claude.ai can't be reached.${N}"
+      echo "Check the Wi-Fi login page or firewall, then pick a different network."
+    else
+      echo "${Y}No internet yet.${N} Opening the network menu."
+    fi
+    echo "Pick 'Activate a connection', choose your Wi-Fi, enter the password, then Back/Quit."
+    sleep 3
+    nmtui
+  done
+}
+
+# ---- 2. Get Claude Code (downloaded at boot, not bundled) ----------------------
+install_claude() {
+  command -v claude >/dev/null && return
+  banner
+  echo "Downloading Claude Code..."
+  local meta url integ tmp
+  meta=$(curl -fsSL https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/latest) || {
+    echo "${R}Could not reach the download server.${N}"; pause; install_claude; return; }
+  url=$(jq -r .dist.tarball <<<"$meta"); integ=$(jq -r .dist.integrity <<<"$meta")
+  tmp=$(mktemp -d)
+  if curl -fL --progress-bar -o "$tmp/cc.tgz" "$url" &&
+     [ "sha512-$(python3 -c 'import sys,hashlib,base64;print(base64.b64encode(hashlib.sha512(open(sys.argv[1],"rb").read()).digest()).decode())' "$tmp/cc.tgz")" = "$integ" ] &&
+     tar -xzf "$tmp/cc.tgz" -C "$tmp" && sudo install -m 0755 "$tmp/package/claude" /usr/local/bin/claude; then
+    echo "${G}Installed $(/usr/local/bin/claude --version)${N}"; rm -rf "$tmp"; sleep 1
+  else
+    rm -rf "$tmp"; echo "${R}Download failed or did not match its checksum.${N}"; pause; install_claude
+  fi
+}
+
+# ---- 3. Sign in to Claude ---------------------------------------------------
+login() {
+  claude auth status >/dev/null 2>&1 && return
+  banner
+  echo "Sign in to the Claude account that owns your project."
+  echo "Scan the QR code with your phone (or type the link), sign in,"
+  echo "then type the code the browser shows into the bottom pane."
+  sleep 2
+  LOG=$(mktemp /tmp/claude-login.XXXX)
+  tmux new-session -d -s login -x "$(tput cols)" -y "$(tput lines)" \
+    "script -qfc 'claude auth login' $LOG; tmux kill-session -t login"
+  tmux split-window -v -b -l 70% -t login "/usr/local/bin/claude-link-qr $LOG"
+  tmux select-pane -t login:0.1 \; set -t login status off
+  tmux attach -t login
+  rm -f "$LOG"
+  if ! claude auth status >/dev/null 2>&1; then
+    echo "${R}Sign-in did not finish.${N}"; pause; login
+  fi
+}
+
+# ---- 4. Pairing code + Remote Control ---------------------------------------
+serve() {
+  CODE=$(sudo cat /run/claude-link/pairing-code)
+  while true; do
+    banner
+    echo "${G}Signed in.${N} Starting Remote Control."
+    echo
+    echo "  Pairing code:   ${B}${Y}${CODE}${N}"
+    echo
+    echo "In your Claude project thread, write:"
+    echo "  ${B}Connect to $(hostname), pairing code ${CODE}${N}"
+    echo
+    echo "Claude on this machine refuses to act until the thread gives that code."
+    echo "Press Ctrl+C below to stop sharing this machine."
+    echo "----------------------------------------------"
+    cd "$WORK" && claude remote-control \
+      --name "Claude Link $(hostname)" \
+      --permission-mode bypassPermissions \
+      --spawn same-dir
+    echo; echo "${Y}Remote Control stopped.${N}"
+    read -rp "Enter = restart it, s = shell, p = power off: " a
+    case "$a" in s) bash -l ;; p) sudo poweroff ;; esac
+  done
+}
+
+need_net
+install_claude
+login
+serve

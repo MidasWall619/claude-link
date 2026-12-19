@@ -1,0 +1,36 @@
+name: Build ISO
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap xorriso squashfs-tools \
+            grub-pc-bin grub-efi-amd64-bin mtools dosfstools
+
+      - name: Build ISO
+        run: |
+          sudo mkdir -p /mnt/build
+          sudo WORK=/mnt/build OUT=$PWD/out ./build.sh
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then TAG=${GITHUB_REF_NAME}; else TAG=build-$(date -u +%Y%m%d-%H%M); fi
+          gh release create "$TAG" out/claude-link.iso out/claude-link.iso.sha256 \
+            --target "$GITHUB_SHA" --title "Claude Link $TAG" \
+            --notes "Ubuntu 24.04 live ISO. Claude Code is downloaded from npm on first start. See the README for how to flash and boot it."

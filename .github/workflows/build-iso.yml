@@ -12,6 +12,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      tag: ${{ steps.rel.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +29,7 @@ jobs:
           sudo WORK=/mnt/build OUT=$PWD/out ./build.sh
 
       - name: Publish release
+        id: rel
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -34,3 +37,10 @@ jobs:
           gh release create "$TAG" out/claude-link.iso out/claude-link.iso.sha256 \
             --target "$GITHUB_SHA" --title "Claude Link $TAG" \
             --notes "Ubuntu 24.04 live ISO. Claude Code is downloaded from npm on first start. See the README for how to flash and boot it."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  mac:
+    needs: build
+    uses: ./.github/workflows/build-mac.yml
+    with:
+      tag: ${{ needs.build.outputs.tag }}

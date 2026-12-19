@@ -1,0 +1,34 @@
+name: Build Mac installer
+
+on:
+  push:
+    branches: [main]
+    paths: ["mac/**", ".github/workflows/build-mac.yml"]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: ./mac/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Claude-Link-Installer-mac
+          path: mac/out/Claude-Link-Installer-mac.zip
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag }}"
+          [ -n "$TAG" ] || TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          gh release upload "$TAG" mac/out/Claude-Link-Installer-mac.zip --clobber --repo "$GITHUB_REPOSITORY"

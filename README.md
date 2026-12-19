@@ -9,6 +9,11 @@ Get `claude-link.iso` from the latest [release](../../releases/latest).
 Check it with `sha256sum -c claude-link.iso.sha256`.
 
 ## Flash it
+- **Mac, easiest:** download `Claude-Link-Installer-mac.zip` from the same release, unzip it, and open
+  "Claude Link Installer". It downloads and checks the latest ISO, lists only external drives,
+  and writes the one you pick (it asks for your Mac password).
+  The app isn't notarized, so the first time macOS blocks it: open System Settings, Privacy & Security,
+  scroll down and press "Open Anyway".
 - Windows: Rufus (pick "DD image" if asked) or balenaEtcher.
 - macOS / Linux: balenaEtcher, or `sudo dd if=claude-link.iso of=/dev/sdX bs=4M status=progress conv=fsync`
 
